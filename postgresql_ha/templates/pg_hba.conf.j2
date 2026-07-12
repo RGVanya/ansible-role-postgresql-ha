@@ -1,0 +1,23 @@
+# pg_hba.conf — Managed by Ansible
+# Node: {{ postgresql_node_name }}
+{% set master_ip = hostvars[groups['db-master'][0]]['ansible_default_ipv4']['address'] %}
+{% set replica_ip = hostvars[groups['db-replica'][0]]['ansible_default_ipv4']['address'] %}
+
+# Local connections
+local   all             postgres                                peer
+local   all             all                                     peer
+host    all             all             127.0.0.1/32            scram-sha-256
+host    all             all             ::1/128                 scram-sha-256
+
+# Streaming replication
+local   replication     all                                     peer
+host    replication     {{ postgresql_replication_user }}       {{ master_ip }}/32      scram-sha-256
+host    replication     {{ postgresql_replication_user }}       {{ replica_ip }}/32     scram-sha-256
+
+# repmgr — доступ с обоих узлов
+host    {{ repmgr_db }}  {{ repmgr_user }}    {{ master_ip }}/32      scram-sha-256
+host    {{ repmgr_db }}  {{ repmgr_user }}    {{ replica_ip }}/32     scram-sha-256
+host    replication      {{ repmgr_user }}    {{ master_ip }}/32      scram-sha-256
+host    replication      {{ repmgr_user }}    {{ replica_ip }}/32     scram-sha-256
+host    all              {{ repmgr_user }}    {{ master_ip }}/32      scram-sha-256
+host    all              {{ repmgr_user }}    {{ replica_ip }}/32     scram-sha-256

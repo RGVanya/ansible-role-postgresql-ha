@@ -1,0 +1,25 @@
+# repmgr.conf — Managed by Ansible
+# Node: {{ postgresql_node_name }} (id={{ postgresql_node_id }})
+
+node_id={{ postgresql_node_id }}
+node_name='{{ postgresql_node_name }}'
+conninfo='host={{ ansible_default_ipv4.address }} user={{ repmgr_user }} dbname={{ repmgr_db }} port={{ postgresql_port }} password={{ repmgr_password }}'
+data_directory='{{ postgresql_data_dir }}'
+
+pg_bindir='/usr/lib/postgresql/{{ postgresql_version }}/bin'
+
+# Failover
+failover=automatic
+promote_command='repmgr standby promote -f {{ repmgr_conf_file }} --log-to-file'
+follow_command='repmgr standby follow -f {{ repmgr_conf_file }} --log-to-file --upstream-node-id=%n'
+
+# Monitoring
+monitoring_history=yes
+monitor_interval_secs=5
+reconnect_attempts=4
+reconnect_interval=5
+
+# Logging
+log_file='{{ repmgr_log_dir }}/repmgrd.log'
+log_level=INFO
+log_status_interval=300

@@ -1,0 +1,76 @@
+---
+- name: Check if PostgreSQL data directory is initialized
+  ansible.builtin.stat:
+    path: "{{ postgresql_data_dir }}/PG_VERSION"
+  register: pg_data_initialized
+  tags: [postgresql, postgresql:master]
+
+- name: Start and enable PostgreSQL on master
+  ansible.builtin.systemd:
+    name: postgresql
+    state: started
+    enabled: true
+  tags: [postgresql, postgresql:master]
+
+- name: Create replication user
+  become_user: postgres
+  ansible.builtin.command: >-
+    psql -c "DO $$BEGIN
+      IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='{{ postgresql_replication_user }}') THEN
+        CREATE USER {{ postgresql_replication_user }} WITH REPLICATION ENCRYPTED PASSWORD '{{ postgresql_replication_password }}';
+      ELSE
+        ALTER USER {{ postgresql_replication_user }} WITH PASSWORD '{{ postgresql_replication_password }}';
+      END IF;
+    END$$;"
+  changed_when: true
+  tags: [postgresql, postgresql:master, postgresql:users]
+
+- name: Create repmgr superuser
+  become_user: postgres
+  ansible.builtin.command: >-
+    psql -c "DO $$BEGIN
+      IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='{{ repmgr_user }}') THEN
+        CREATE USER {{ repmgr_user }} WITH SUPERUSER ENCRYPTED PASSWORD '{{ repmgr_password }}';
+      ELSE
+        ALTER USER {{ repmgr_user }} WITH PASSWORD '{{ repmgr_password }}';
+      END IF;
+    END$$;"
+  changed_when: true
+  tags: [postgresql, postgresql:master, postgresql:users]
+
+- name: Check if repmgr database exists
+  become_user: postgres
+  ansible.builtin.command: psql -lqt
+  register: pg_databases_list
+  changed_when: false
+  tags: [postgresql, postgresql:master, postgresql:repmgr]
+
+- name: Create repmgr database
+  become_user: postgres
+  ansible.builtin.command: createdb -O {{ repmgr_user }} {{ repmgr_db }}
+  when: repmgr_db not in pg_databases_list.stdout
+  changed_when: repmgr_db not in pg_databases_list.stdout
+  tags: [postgresql, postgresql:master, postgresql:repmgr]
+
+- name: Reload PostgreSQL to apply pg_hba.conf
+  ansible.builtin.systemd:
+    name: postgresql
+    state: reloaded
+  tags: [postgresql, postgresql:master, postgresql:configure]
+
+- name: Check if master is already registered in repmgr
+  become_user: postgres
+  ansible.builtin.command: >-
+    repmgr -f {{ repmgr_conf_file }} node check --role
+  register: repmgr_master_check
+  failed_when: false
+  changed_when: false
+  tags: [postgresql, postgresql:master, postgresql:repmgr]
+
+- name: Register primary node in repmgr
+  become_user: postgres
+  ansible.builtin.command: >-
+    repmgr -f {{ repmgr_conf_file }} primary register --force
+  when: repmgr_master_check.rc != 0 or 'primary' not in repmgr_master_check.stdout
+  changed_when: true
+  tags: [postgresql, postgresql:master, postgresql:repmgr]

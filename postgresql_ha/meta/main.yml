@@ -1,0 +1,18 @@
+---
+galaxy_info:
+  author: rgvanya
+  description: PostgreSQL HA cluster with streaming replication and repmgr failover
+  license: MIT
+  min_ansible_version: "2.14"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+  galaxy_tags:
+    - postgresql
+    - replication
+    - ha
+    - repmgr
+
+dependencies: []

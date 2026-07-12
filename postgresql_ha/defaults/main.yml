@@ -1,0 +1,22 @@
+---
+postgresql_version: "16"
+postgresql_port: 5432
+postgresql_data_dir: "/var/lib/postgresql/{{ postgresql_version }}/main"
+postgresql_conf_dir: "/etc/postgresql/{{ postgresql_version }}/main"
+postgresql_wal_archive_dir: "/var/lib/postgresql/wal_archive"
+
+# Replication user
+postgresql_replication_user: replicator
+postgresql_replication_password: "Repl@Train2026"
+
+# repmgr
+repmgr_user: repmgr
+repmgr_db: repmgr
+repmgr_password: "Repmgr@Train2026"
+repmgr_conf_dir: "/etc/repmgr/{{ postgresql_version }}"
+repmgr_conf_file: "{{ repmgr_conf_dir }}/repmgr.conf"
+repmgr_log_dir: "/var/log/repmgr"
+
+# Node settings — переопределяются в host_vars
+postgresql_node_id: 1
+postgresql_node_name: "{{ inventory_hostname }}"

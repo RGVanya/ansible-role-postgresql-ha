@@ -1,0 +1,24 @@
+---
+- name: Ensure repmgrd service file is configured
+  ansible.builtin.lineinfile:
+    path: "/etc/default/repmgrd"
+    regexp: "^REPMGRD_ENABLED="
+    line: "REPMGRD_ENABLED=yes"
+    create: true
+    mode: "0644"
+  tags: [postgresql, postgresql:repmgr]
+
+- name: Ensure repmgrd uses correct config
+  ansible.builtin.lineinfile:
+    path: "/etc/default/repmgrd"
+    regexp: "^REPMGRD_CONF="
+    line: 'REPMGRD_CONF="{{ repmgr_conf_file }}"'
+  tags: [postgresql, postgresql:repmgr]
+
+- name: Enable and start repmgrd service
+  ansible.builtin.systemd:
+    name: repmgrd
+    state: started
+    enabled: true
+    daemon_reload: true
+  tags: [postgresql, postgresql:repmgr]

@@ -1,0 +1,76 @@
+---
+- name: Set master internal IP fact
+  ansible.builtin.set_fact:
+    pg_master_ip: "{{ hostvars[groups['db-master'][0]]['ansible_default_ipv4']['address'] }}"
+  tags: [postgresql, postgresql:replica]
+
+# standby.signal появляется только после pg_basebackup / repmgr standby clone
+- name: Check if replica is already configured as standby
+  ansible.builtin.stat:
+    path: "{{ postgresql_data_dir }}/standby.signal"
+  register: standby_signal
+  tags: [postgresql, postgresql:replica]
+
+- name: Stop PostgreSQL on replica before clone
+  ansible.builtin.systemd:
+    name: postgresql
+    state: stopped
+  when: not standby_signal.stat.exists
+  tags: [postgresql, postgresql:replica]
+
+- name: Remove existing data directory on replica (fresh init from package)
+  ansible.builtin.file:
+    path: "{{ postgresql_data_dir }}"
+    state: absent
+  when: not standby_signal.stat.exists
+  tags: [postgresql, postgresql:replica]
+
+- name: Clone primary to standby using repmgr
+  become_user: postgres
+  ansible.builtin.command: >-
+    repmgr
+    -h {{ pg_master_ip }}
+    -U {{ repmgr_user }}
+    -d {{ repmgr_db }}
+    -f {{ repmgr_conf_file }}
+    standby clone --fast-checkpoint
+  environment:
+    PGPASSWORD: "{{ repmgr_password }}"
+  when: not standby_signal.stat.exists
+  changed_when: true
+  tags: [postgresql, postgresql:replica]
+
+- name: Start and enable PostgreSQL on replica
+  ansible.builtin.systemd:
+    name: postgresql
+    state: started
+    enabled: true
+  tags: [postgresql, postgresql:replica]
+
+- name: Wait for PostgreSQL port to be available on replica
+  ansible.builtin.wait_for:
+    port: "{{ postgresql_port }}"
+    host: 127.0.0.1
+    timeout: 60
+  tags: [postgresql, postgresql:replica]
+
+- name: Check if replica is already registered in repmgr
+  become_user: postgres
+  ansible.builtin.command: >-
+    repmgr -f {{ repmgr_conf_file }} node check --role
+  environment:
+    PGPASSWORD: "{{ repmgr_password }}"
+  register: repmgr_replica_check
+  failed_when: false
+  changed_when: false
+  tags: [postgresql, postgresql:replica, postgresql:repmgr]
+
+- name: Register standby node in repmgr
+  become_user: postgres
+  ansible.builtin.command: >-
+    repmgr -f {{ repmgr_conf_file }} standby register --force
+  environment:
+    PGPASSWORD: "{{ repmgr_password }}"
+  when: repmgr_replica_check.rc != 0 or 'standby' not in repmgr_replica_check.stdout
+  changed_when: true
+  tags: [postgresql, postgresql:replica, postgresql:repmgr]

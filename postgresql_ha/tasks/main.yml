@@ -1,0 +1,103 @@
+---
+# Общая установка и конфигурация для master и replica
+- name: Add PGDG signing key
+  ansible.builtin.get_url:
+    url: https://www.postgresql.org/media/keys/ACCC4CF8.asc
+    dest: /etc/apt/keyrings/pgdg.asc
+    mode: "0644"
+    force: false
+  tags: [postgresql, postgresql:install]
+
+- name: Get DEB architecture
+  ansible.builtin.command: dpkg --print-architecture
+  register: deb_arch
+  changed_when: false
+  tags: [postgresql, postgresql:install]
+
+- name: Get Ubuntu codename
+  ansible.builtin.command: bash -c ". /etc/os-release && echo $VERSION_CODENAME"
+  register: ubuntu_codename
+  changed_when: false
+  tags: [postgresql, postgresql:install]
+
+- name: Add PGDG APT repository
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [arch={{ deb_arch.stdout }} signed-by=/etc/apt/keyrings/pgdg.asc]
+      https://apt.postgresql.org/pub/repos/apt
+      {{ ubuntu_codename.stdout }}-pgdg main
+    state: present
+    filename: pgdg
+  tags: [postgresql, postgresql:install]
+
+- name: Install ACL tools (required for become_user)
+  ansible.builtin.apt:
+    name: acl
+    state: present
+  tags: [postgresql, postgresql:install]
+
+- name: Install PostgreSQL and repmgr
+  ansible.builtin.apt:
+    name:
+      - "postgresql-{{ postgresql_version }}"
+      - "postgresql-client-{{ postgresql_version }}"
+      - "postgresql-{{ postgresql_version }}-repmgr"
+    state: present
+    update_cache: true
+  tags: [postgresql, postgresql:install]
+
+- name: Create WAL archive directory
+  ansible.builtin.file:
+    path: "{{ postgresql_wal_archive_dir }}"
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: "0700"
+  tags: [postgresql, postgresql:configure]
+
+- name: Create repmgr config directory
+  ansible.builtin.file:
+    path: "{{ repmgr_conf_dir }}"
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: "0750"
+  tags: [postgresql, postgresql:configure, postgresql:repmgr]
+
+- name: Create repmgr log directory
+  ansible.builtin.file:
+    path: "{{ repmgr_log_dir }}"
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: "0755"
+  tags: [postgresql, postgresql:configure, postgresql:repmgr]
+
+- name: Render postgresql.conf
+  ansible.builtin.template:
+    src: postgresql.conf.j2
+    dest: "{{ postgresql_conf_dir }}/postgresql.conf"
+    owner: postgres
+    group: postgres
+    mode: "0644"
+  notify: Restart PostgreSQL
+  tags: [postgresql, postgresql:configure]
+
+- name: Render pg_hba.conf
+  ansible.builtin.template:
+    src: pg_hba.conf.j2
+    dest: "{{ postgresql_conf_dir }}/pg_hba.conf"
+    owner: postgres
+    group: postgres
+    mode: "0640"
+  notify: Restart PostgreSQL
+  tags: [postgresql, postgresql:configure]
+
+- name: Render repmgr.conf
+  ansible.builtin.template:
+    src: repmgr.conf.j2
+    dest: "{{ repmgr_conf_file }}"
+    owner: postgres
+    group: postgres
+    mode: "0640"
+  tags: [postgresql, postgresql:configure, postgresql:repmgr]

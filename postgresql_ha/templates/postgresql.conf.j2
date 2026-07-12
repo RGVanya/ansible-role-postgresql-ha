@@ -1,0 +1,32 @@
+# Managed by Ansible — do not edit manually
+# Node: {{ postgresql_node_name }} ({{ ansible_default_ipv4.address }})
+
+# Cluster data directory (required by Ubuntu cluster management)
+data_directory = '{{ postgresql_data_dir }}'
+
+# Connection
+listen_addresses = '*'
+port = {{ postgresql_port }}
+max_connections = 100
+
+# WAL and replication (работает и на master, и на replica после failover)
+wal_level = replica
+max_wal_senders = 10
+max_replication_slots = 10
+wal_keep_size = 1024
+hot_standby = on
+hot_standby_feedback = on
+
+# Archive WAL (для восстановления реплики)
+archive_mode = on
+archive_command = 'test ! -f {{ postgresql_wal_archive_dir }}/%f && cp %p {{ postgresql_wal_archive_dir }}/%f'
+
+# repmgr
+shared_preload_libraries = 'repmgr'
+
+# Logging
+logging_collector = on
+log_directory = '/var/log/postgresql'
+log_filename = 'postgresql-%Y-%m-%d.log'
+log_line_prefix = '%t [%p]: [%l-1] user=%u,db=%d,app=%a,client=%h '
+log_replication_commands = on
