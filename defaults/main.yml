@@ -7,12 +7,14 @@ postgresql_wal_archive_dir: "/var/lib/postgresql/wal_archive"
 
 # Replication user
 postgresql_replication_user: replicator
-postgresql_replication_password: "Repl@Train2026"
+# Задаётся из group_vars / Ansible Vault 
+postgresql_replication_password: ""
 
 # repmgr
 repmgr_user: repmgr
 repmgr_db: repmgr
-repmgr_password: "Repmgr@Train2026"
+# Задаётся из group_vars / Ansible Vault
+repmgr_password: ""
 repmgr_conf_dir: "/etc/repmgr/{{ postgresql_version }}"
 repmgr_conf_file: "{{ repmgr_conf_dir }}/repmgr.conf"
 repmgr_log_dir: "/var/log/repmgr"
